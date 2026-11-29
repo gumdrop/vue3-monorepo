@@ -236,221 +236,11 @@
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="showQuizSessionDialog" max-width="800">
-      <v-card>
-        <v-card-title>Quizmaster Session</v-card-title>
-        <v-card-text>
-          <div v-if="quizSessionFixture" class="text-subtitle-1 font-weight-bold mb-4">
-            {{ nameFor(quizSessionFixture.home?.id) }} vs
-            {{ nameFor(quizSessionFixture.away?.id) }}
-          </div>
-          <v-alert v-if="quizSessionError" type="error" class="mb-4">
-            {{ quizSessionError }}
-          </v-alert>
-          <div v-if="loadingQuizSession" class="text-body-2 text-medium-emphasis py-4">
-            Loading quizmaster session…
-          </div>
-          <div v-else-if="quizSession" data-test="quiz-session-details">
-            <section class="session-section">
-              <h3 class="session-section-title">Match state</h3>
-              <dl class="session-facts">
-                <div class="session-fact">
-                  <dt>Score</dt>
-                  <dd>{{ quizSession.score.home }} – {{ quizSession.score.away }}</dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Beer round</dt>
-                  <dd>
-                    {{ quizSession.beerRoundScore.home }} –
-                    {{ quizSession.beerRoundScore.away }}
-                  </dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Home plays A first half</dt>
-                  <dd>{{ quizSession.homeIsAFirstHalf ? 'Yes' : 'No' }}</dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Step</dt>
-                  <dd>{{ sessionStepLabel(quizSession.step) }}</dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Position</dt>
-                  <dd>{{ sessionPositionLabel(quizSession.matchPosition) }}</dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Last updated</dt>
-                  <dd>{{ formatSessionDate(quizSession.updatedAt) }}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section class="session-section">
-              <h3 class="session-section-title">Players</h3>
-              <dl class="session-facts">
-                <div class="session-fact">
-                  <dt>Home</dt>
-                  <dd>{{ sessionPlayersLabel(quizSession.homePlayers) }}</dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Away</dt>
-                  <dd>{{ sessionPlayersLabel(quizSession.awayPlayers) }}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section class="session-section">
-              <h3 class="session-section-title">Outcomes</h3>
-              <table v-if="Object.keys(quizSession.outcomes).length" class="session-table">
-                <thead>
-                  <tr>
-                    <th>Round / Question</th>
-                    <th>Outcome</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(outcome, key) in quizSession.outcomes" :key="key">
-                    <td>{{ roundQuestionLabel(key) }}</td>
-                    <td>{{ outcome }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-else class="text-body-2 text-medium-emphasis">None recorded</div>
-            </section>
-
-            <section class="session-section">
-              <h3 class="session-section-title">Spares</h3>
-              <table v-if="Object.keys(quizSession.spares).length" class="session-table">
-                <thead>
-                  <tr>
-                    <th>Round / Question</th>
-                    <th>Number</th>
-                    <th>Question</th>
-                    <th>Answer</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(spare, key) in quizSession.spares" :key="key">
-                    <td>{{ roundQuestionLabel(key) }}</td>
-                    <td>{{ spare.number }}</td>
-                    <td>{{ spare.question }}</td>
-                    <td>{{ spare.answer }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-else class="text-body-2 text-medium-emphasis">None recorded</div>
-            </section>
-
-            <section class="session-section">
-              <h3 class="session-section-title">Jokers</h3>
-              <table v-if="Object.keys(quizSession.jokers).length" class="session-table">
-                <thead>
-                  <tr>
-                    <th>Round</th>
-                    <th>Home joker</th>
-                    <th>Away joker</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(joker, round) in quizSession.jokers" :key="round">
-                    <td>{{ roundLabel(round) }}</td>
-                    <td>{{ joker.home ?? '—' }}</td>
-                    <td>{{ joker.away ?? '—' }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-else class="text-body-2 text-medium-emphasis">None recorded</div>
-            </section>
-
-            <section class="session-section">
-              <h3 class="session-section-title">Category assignments</h3>
-              <div v-if="Object.keys(quizSession.categoryAssignments).length">
-                <div
-                  v-for="(assignments, round) in quizSession.categoryAssignments"
-                  :key="round"
-                  class="session-category-round"
-                >
-                  <div class="text-subtitle-2 font-weight-bold">{{ roundLabel(round) }}</div>
-                  <dl class="session-facts">
-                    <div class="session-fact">
-                      <dt>Home</dt>
-                      <dd>{{ assignmentsLabel(assignments.home) }}</dd>
-                    </div>
-                    <div class="session-fact">
-                      <dt>Away</dt>
-                      <dd>{{ assignmentsLabel(assignments.away) }}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </div>
-              <div v-else class="text-body-2 text-medium-emphasis">None recorded</div>
-            </section>
-
-            <section class="session-section">
-              <h3 class="session-section-title">Tie-break</h3>
-              <dl class="session-facts">
-                <div class="session-fact">
-                  <dt>Section index</dt>
-                  <dd>{{ quizSession.tieBreakSectionIndex ?? '—' }}</dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Away call</dt>
-                  <dd>{{ quizSession.tieBreakCoinToss?.awayCall ?? '—' }}</dd>
-                </div>
-                <div class="session-fact">
-                  <dt>Toss</dt>
-                  <dd>{{ quizSession.tieBreakCoinToss?.toss ?? '—' }}</dd>
-                </div>
-              </dl>
-              <table
-                v-if="Object.keys(quizSession.tieBreakMarks ?? {}).length"
-                class="session-table mt-2"
-              >
-                <thead>
-                  <tr>
-                    <th>Section / Question</th>
-                    <th>Home</th>
-                    <th>Away</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(marks, key) in quizSession.tieBreakMarks ?? {}" :key="key">
-                    <td>{{ roundQuestionLabel(key) }}</td>
-                    <td>{{ sessionMarkLabel(marks.home) }}</td>
-                    <td>{{ sessionMarkLabel(marks.away) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-
-            <section class="session-section">
-              <h3 class="session-section-title">Undo history</h3>
-              <ol v-if="quizSession.history.length" class="session-history">
-                <li v-for="(entry, index) in quizSession.history" :key="index">
-                  {{ entry.score.home }} – {{ entry.score.away }}
-                  <span class="text-medium-emphasis">({{ entry.key }})</span>
-                </li>
-              </ol>
-              <div v-else class="text-body-2 text-medium-emphasis">None recorded</div>
-            </section>
-
-            <section v-if="quizSession.report" class="session-section">
-              <h3 class="session-section-title">Generated report</h3>
-              <div class="text-body-2 text-medium-emphasis mb-2">
-                Model: {{ quizSession.report.model }}
-              </div>
-              <QlMarkdown :text="quizSession.report.text" />
-            </section>
-          </div>
-          <div v-else class="text-body-2 text-medium-emphasis">
-            No quizmaster session has been saved for this fixture.
-          </div>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn color="secondary" @click="showQuizSessionDialog = false">Close</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <FixtureQuizSessionDialog
+      v-model="showQuizSessionDialog"
+      :fixture-path="quizSessionFixture?.path ?? ''"
+      :fixture-label="quizSessionLabel"
+    />
   </v-container>
 </template>
 
@@ -471,7 +261,7 @@ import { newEntityIdentity } from '@/maintain/utils/entityIds'
 import { useValidations } from '@/site/components/Validation'
 import TextEdit from '@/site/components/text/TextEdit.vue'
 import QlMarkdown from '@/site/components/text/QlMarkdown.vue'
-import { loadQuizSession, type QuizSession } from '@/services/QuizMasterSession'
+import FixtureQuizSessionDialog from './FixtureQuizSessionDialog.vue'
 import {
   applyHomeTeamSelection,
   availableTeamsForFixtureSlot,
@@ -591,58 +381,17 @@ const viewMatchDetails = async (fix: Fixture) => {
 }
 
 const showQuizSessionDialog = ref(false)
-const loadingQuizSession = ref(false)
-const quizSessionError = ref('')
 const quizSessionFixture = ref<Fixture>()
-const quizSession = ref<QuizSession>()
 
-const sessionStepLabel = (step: QuizSession['step']) => (step === 2 ? 'Match' : 'Result')
+const quizSessionLabel = computed(() =>
+  quizSessionFixture.value
+    ? `${nameFor(quizSessionFixture.value.home?.id)} vs ${nameFor(quizSessionFixture.value.away?.id)}`
+    : '',
+)
 
-const sessionPhaseLabel = (phase: QuizSession['matchPosition']['phase']) =>
-  ({
-    rounds: 'Main rounds',
-    tiebreak: 'Tie-break',
-    beer: 'Beer round',
-  })[phase]
-
-const sessionPositionLabel = (position: QuizSession['matchPosition']) =>
-  `${sessionPhaseLabel(position.phase)} — Round ${position.roundIndex + 1}, Question ${position.questionIndex + 1}`
-
-const sessionPlayersLabel = (players: string[]) => (players.length ? players.join(', ') : '—')
-
-const assignmentsLabel = (assignments: Record<string, string>) => {
-  const entries = Object.entries(assignments)
-  return entries.length ? entries.map(([subject, player]) => `${subject}: ${player}`).join(', ') : '—'
-}
-
-const roundQuestionLabel = (key: string) => {
-  const [round, question] = key.split(':').map(Number)
-  return `Round ${round + 1}, Question ${question + 1}`
-}
-
-const roundLabel = (roundIndex: string | number) => `Round ${Number(roundIndex) + 1}`
-
-const sessionMarkLabel = (value?: boolean) =>
-  value === true ? 'Correct' : value === false ? 'Incorrect' : '—'
-
-const formatSessionDate = (value: string) => {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
-
-const viewQuizSession = async (fix: Fixture) => {
-  showQuizSessionDialog.value = true
-  loadingQuizSession.value = true
-  quizSessionError.value = ''
+const viewQuizSession = (fix: Fixture) => {
   quizSessionFixture.value = fix
-  quizSession.value = undefined
-  try {
-    quizSession.value = await loadQuizSession(fix.path)
-  } catch {
-    quizSessionError.value = 'Could not load quizmaster session'
-  } finally {
-    loadingQuizSession.value = false
-  }
+  showQuizSessionDialog.value = true
 }
 
 const availableTeamsForFixture = (slot: 'home' | 'away') => {
@@ -831,71 +580,4 @@ const removeFixture = async (fix: Fixture) => {
 }
 </script>
 
-<style scoped>
-.session-section {
-  margin-bottom: 1.5rem;
-}
 
-.session-section-title {
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  margin-bottom: 0.5rem;
-}
-
-.session-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
-  margin: 0;
-}
-
-.session-fact {
-  display: contents;
-}
-
-.session-fact dt {
-  font-weight: 500;
-  color: rgba(var(--v-theme-on-surface), 0.7);
-}
-
-.session-fact dd {
-  margin: 0;
-  word-break: break-word;
-}
-
-.session-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-.session-table th,
-.session-table td {
-  text-align: left;
-  vertical-align: top;
-  padding: 0.4rem 0.6rem;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  word-break: break-word;
-}
-
-.session-table th {
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  font-weight: 600;
-}
-
-.session-category-round {
-  margin-bottom: 0.75rem;
-}
-
-.session-history {
-  margin: 0;
-  padding-left: 1.25rem;
-}
-
-.session-history li {
-  margin-bottom: 0.25rem;
-}
-</style>
