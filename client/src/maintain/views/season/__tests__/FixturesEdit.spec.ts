@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import type Team from '@/entity/Team'
 import type Venue from '@/entity/Venue'
-import type { Fixture } from '@/entity/Fixtures'
+import type { Fixture, Report } from '@/entity/Fixtures'
 import FixturesEdit from '../FixturesEdit.vue'
 import { maintenanceComponentStubs } from '@/maintain/__tests__/componentStubs'
 
@@ -34,6 +34,10 @@ const mocks = vi.hoisted(() => ({
     save: vi.fn(),
     remove: vi.fn(),
   },
+  reportDAO: {
+    entities: vi.fn(),
+    subCollection: vi.fn((path: string) => `${path}/report`),
+  },
   teamDAO: {
     list: vi.fn(),
     getByPath: vi.fn((path: string) => ({ id: path.split('/').at(-1), path })),
@@ -44,6 +48,7 @@ const mocks = vi.hoisted(() => ({
   },
   axiosPost: vi.fn(),
   uuid: vi.fn(),
+  loadQuizSession: vi.fn(),
 }))
 
 vi.mock('axios', () => ({
@@ -60,6 +65,7 @@ vi.mock('vue-router', () => ({
 vi.mock('@/dao/FixturesDAO', () => ({
   default: mocks.fixturesDAO,
   fixtureDAO: mocks.fixtureDAO,
+  reportDAO: mocks.reportDAO,
 }))
 
 vi.mock('@/dao/TextDAO', () => ({
@@ -75,6 +81,10 @@ vi.mock('@/dao/VenueDAO', () => ({
 }))
 
 vi.mock('uuid', () => ({ v4: mocks.uuid }))
+
+vi.mock('@/services/QuizMasterSession', () => ({
+  loadQuizSession: mocks.loadQuizSession,
+}))
 
 const team = (id: string): Team =>
   ({
@@ -112,12 +122,22 @@ const mountFixturesEdit = async () => {
       stubs: {
         ...maintenanceComponentStubs,
         TextEdit: summaryTextEditStub,
+        QlMarkdown: qlMarkdownStub,
       },
     },
   })
   await flushPromises()
   return wrapper
 }
+
+const qlMarkdownStub = defineComponent({
+  props: {
+    text: String,
+  },
+  setup(props) {
+    return () => h('div', { 'data-test': 'match-detail-text' }, props.text)
+  },
+})
 
 const summaryTextEditStub = defineComponent({
   props: {
@@ -191,9 +211,11 @@ describe('FixturesEdit', () => {
       venue('echo-venue'),
     ])
     mocks.fixtureDAO.entities.mockResolvedValue([])
+    mocks.reportDAO.entities.mockResolvedValue([])
     mocks.textDAO.getData.mockResolvedValue(undefined)
     mocks.textDAO.save.mockResolvedValue(undefined)
     mocks.axiosPost.mockResolvedValue({ data: {} })
+    mocks.loadQuizSession.mockResolvedValue(undefined)
     let uuidCounter = 0
     mocks.uuid.mockImplementation(() => `uuid-${++uuidCounter}`)
   })
@@ -298,6 +320,77 @@ describe('FixturesEdit', () => {
 
     expect(wrapper.findAll('[data-test="fixture-venue-warning"]')).toHaveLength(1)
     expect(wrapper.get('[data-test="fixture-venue-warning"]').text()).toContain('Venue differs')
+  })
+
+  it('shows the match details submitted for a fixture', async () => {
+    mocks.fixtureDAO.entities.mockResolvedValue([fixture('fixture-1', 'alpha', 'bravo')])
+    mocks.reportDAO.entities.mockResolvedValue([
+      {
+        id: 'report-1',
+        path: 'season/season-1/competition/competition-1/fixtures/fixture-set-1/fixture/fixture-1/report/report-1',
+        team: { id: 'alpha', path: 'team/alpha' },
+        text: { id: 'report-text', path: 'text/report-text' },
+      } as Report,
+    ])
+    mocks.textDAO.getData.mockResolvedValue({
+      id: 'report-text',
+      path: 'text/report-text',
+      text: 'Alpha edged a tight match.',
+      mimeType: 'text/markdown',
+    })
+
+    const wrapper = await mountFixturesEdit()
+
+    await wrapper.get('[data-test="view-match-details-button"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.reportDAO.subCollection).toHaveBeenCalledWith(
+      'season/season-1/competition/competition-1/fixtures/fixture-set-1/fixture/fixture-1',
+    )
+    expect(mocks.reportDAO.entities).toHaveBeenCalledWith(
+      'season/season-1/competition/competition-1/fixtures/fixture-set-1/fixture/fixture-1/report',
+    )
+    expect(wrapper.get('[data-test="match-detail"]').text()).toContain('Report by alpha')
+    expect(wrapper.get('[data-test="match-detail-text"]').text()).toBe('Alpha edged a tight match.')
+  })
+
+  it('shows the raw quizmaster session data persisted for a fixture in a readable form', async () => {
+    mocks.fixtureDAO.entities.mockResolvedValue([fixture('fixture-1', 'alpha', 'bravo')])
+    mocks.loadQuizSession.mockResolvedValue({
+      fixturePath: 'season/season-1/competition/competition-1/fixtures/fixture-set-1/fixture/fixture-1',
+      homeIsAFirstHalf: true,
+      homePlayers: ['Alice', 'Bob'],
+      awayPlayers: ['Cara', 'Dan'],
+      outcomes: { '0:0': 'correct' },
+      spares: {},
+      spareCursor: 0,
+      jokers: {},
+      categoryAssignments: {},
+      beerRoundScore: { home: 5, away: 3 },
+      score: { home: 12, away: 10 },
+      history: [],
+      step: 2,
+      matchPosition: { roundIndex: 0, questionIndex: 1, phase: 'rounds' },
+      updatedAt: '2026-01-01T20:30:00.000Z',
+    })
+
+    const wrapper = await mountFixturesEdit()
+
+    await wrapper.get('[data-test="view-quiz-session-button"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.loadQuizSession).toHaveBeenCalledWith(
+      'season/season-1/competition/competition-1/fixtures/fixture-set-1/fixture/fixture-1',
+    )
+    const details = wrapper.get('[data-test="quiz-session-details"]').text()
+    expect(details).toContain('Match state')
+    expect(details).toContain('12 – 10')
+    expect(details).toContain('Home plays A first half')
+    expect(details).toContain('Yes')
+    expect(details).toContain('Alice, Bob')
+    expect(details).toContain('Outcomes')
+    expect(details).toContain('Round 1, Question 1')
+    expect(details).toContain('correct')
   })
 
   it('allows an existing AI summary to be edited and saved with the fixture group', async () => {

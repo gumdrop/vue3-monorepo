@@ -95,6 +95,20 @@
               Venue differs
             </v-chip>
             <v-btn
+              data-test="view-match-details-button"
+              icon="mdi-eye"
+              variant="text"
+              title="View match details"
+              @click.stop="viewMatchDetails(fix)"
+            ></v-btn>
+            <v-btn
+              data-test="view-quiz-session-button"
+              icon="mdi-code-json"
+              variant="text"
+              title="View quizmaster session data"
+              @click.stop="viewQuizSession(fix)"
+            ></v-btn>
+            <v-btn
               icon="mdi-delete"
               variant="text"
               color="error"
@@ -178,6 +192,55 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <v-dialog v-model="showMatchDetailsDialog" max-width="800">
+      <v-card>
+        <v-card-title>Match Details</v-card-title>
+        <v-card-text>
+          <div v-if="matchDetailsFixture" class="text-subtitle-1 font-weight-bold mb-4">
+            {{ nameFor(matchDetailsFixture.home?.id) }} vs
+            {{ nameFor(matchDetailsFixture.away?.id) }}
+            <span v-if="matchDetailsFixture.result" class="text-medium-emphasis">
+              ({{ matchDetailsFixture.result.homeScore }} -
+              {{ matchDetailsFixture.result.awayScore }})
+            </span>
+          </div>
+          <v-alert v-if="matchDetailsError" type="error" class="mb-4">
+            {{ matchDetailsError }}
+          </v-alert>
+          <div v-if="loadingMatchDetails" class="text-body-2 text-medium-emphasis py-4">
+            Loading match details…
+          </div>
+          <template v-else-if="matchDetails.length">
+            <div
+              v-for="detail in matchDetails"
+              :key="detail.id"
+              class="match-detail mb-4"
+              data-test="match-detail"
+            >
+              <div class="text-subtitle-2 font-weight-bold mb-2">
+                Report by {{ detail.teamName }}
+              </div>
+              <QlMarkdown v-if="detail.text !== undefined" :text="detail.text" />
+              <div v-else class="text-body-2 text-medium-emphasis">Report text unavailable.</div>
+            </div>
+          </template>
+          <div v-else class="text-body-2 text-medium-emphasis">
+            No match details have been submitted for this fixture yet.
+          </div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn color="secondary" @click="showMatchDetailsDialog = false">Close</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <FixtureQuizSessionDialog
+      v-model="showQuizSessionDialog"
+      :fixture-path="quizSessionFixture?.path ?? ''"
+      :fixture-label="quizSessionLabel"
+    />
   </v-container>
 </template>
 
@@ -185,19 +248,20 @@
 import axios from 'axios'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import FixturesDAO from '@/dao/FixturesDAO'
-import { fixtureDAO } from '@/dao/FixturesDAO'
+import FixturesDAO, { fixtureDAO, reportDAO } from '@/dao/FixturesDAO'
 import TextDAO from '@/dao/TextDAO'
 import TeamDAO from '@/dao/TeamDAO'
 import VenueDAO from '@/dao/VenueDAO'
 import type Team from '@/entity/Team'
 import type Fixtures from '@/entity/Fixtures'
-import type { Fixture } from '@/entity/Fixtures'
+import type { Fixture, Report } from '@/entity/Fixtures'
 import type Text from '@/entity/Text'
 import type Venue from '@/entity/Venue'
 import { newEntityIdentity } from '@/maintain/utils/entityIds'
 import { useValidations } from '@/site/components/Validation'
 import TextEdit from '@/site/components/text/TextEdit.vue'
+import QlMarkdown from '@/site/components/text/QlMarkdown.vue'
+import FixtureQuizSessionDialog from './FixtureQuizSessionDialog.vue'
 import {
   applyHomeTeamSelection,
   availableTeamsForFixtureSlot,
@@ -275,6 +339,60 @@ watch(
 const showFixtureDialog = ref(false)
 const fixtureToEdit = ref<FixtureEdit>({} as FixtureEdit)
 const canSaveFixture = computed(() => canSaveFixtureEdit(fixtureToEdit.value))
+
+interface MatchDetail {
+  id: string
+  teamName: string
+  text?: string
+}
+
+const showMatchDetailsDialog = ref(false)
+const loadingMatchDetails = ref(false)
+const matchDetailsError = ref('')
+const matchDetailsFixture = ref<Fixture>()
+const matchDetails = ref<MatchDetail[]>([])
+
+const teamNameForReport = (report: Report) =>
+  teams.value.find((team) => team.id === report.team.id)?.name ?? report.team.id
+
+const viewMatchDetails = async (fix: Fixture) => {
+  showMatchDetailsDialog.value = true
+  loadingMatchDetails.value = true
+  matchDetailsError.value = ''
+  matchDetailsFixture.value = fix
+  matchDetails.value = []
+  try {
+    const reports = await reportDAO.entities(reportDAO.subCollection(fix.path))
+    matchDetails.value = await Promise.all(
+      reports.map(async (report) => {
+        const text = await TextDAO.getData(report.text)
+        return {
+          id: report.id,
+          teamName: teamNameForReport(report),
+          text: text?.text,
+        }
+      }),
+    )
+  } catch {
+    matchDetailsError.value = 'Could not load match details'
+  } finally {
+    loadingMatchDetails.value = false
+  }
+}
+
+const showQuizSessionDialog = ref(false)
+const quizSessionFixture = ref<Fixture>()
+
+const quizSessionLabel = computed(() =>
+  quizSessionFixture.value
+    ? `${nameFor(quizSessionFixture.value.home?.id)} vs ${nameFor(quizSessionFixture.value.away?.id)}`
+    : '',
+)
+
+const viewQuizSession = (fix: Fixture) => {
+  quizSessionFixture.value = fix
+  showQuizSessionDialog.value = true
+}
 
 const availableTeamsForFixture = (slot: 'home' | 'away') => {
   return availableTeamsForFixtureSlot(teams.value, fixtureList.value, fixtureToEdit.value, slot)
@@ -461,3 +579,5 @@ const removeFixture = async (fix: Fixture) => {
   }
 }
 </script>
+
+
