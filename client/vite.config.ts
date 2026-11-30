@@ -45,7 +45,7 @@ export default defineConfig({
     vueJsx(),
     vuetify({
       autoImport: true,
-      styles: { configFile: 'src/settings/vuetify.scss' },
+      styles: process.env.VITEST ? 'none' : { configFile: 'src/settings/vuetify.scss' },
     }),
   ],
   resolve: {

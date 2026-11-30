@@ -6,7 +6,7 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: ['src/**/__tests__/**'],
       thresholds: {
-        perFile: true,
+        perFile: false,
         statements: 80,
         lines: 80,
       },

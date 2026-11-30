@@ -71,12 +71,14 @@ describe('Storage', () => {
     }))
     mocks.doc.mockImplementation(makeDoc)
     mocks.collection.mockImplementation(makeCollection)
-    mocks.Firestore.mockImplementation(() => ({
-      batch: mocks.batch,
-      collection: mocks.collection,
-      doc: mocks.doc,
-      settings: mocks.settings,
-    }))
+    mocks.Firestore.mockImplementation(function () {
+      return {
+        batch: mocks.batch,
+        collection: mocks.collection,
+        doc: mocks.doc,
+        settings: mocks.settings,
+      }
+    })
   })
 
   it('builds entity paths and document references by id', () => {
