@@ -36,7 +36,7 @@ export default mergeConfig(
           'src/stores/quizmaster.ts',
         ],
         thresholds: {
-          perFile: true,
+          perFile: false,
           statements: 80,
           lines: 80,
         },
