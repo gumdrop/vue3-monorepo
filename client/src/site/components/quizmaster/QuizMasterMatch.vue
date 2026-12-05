@@ -418,7 +418,7 @@
               <v-expansion-panel-text>
                 <v-list density="compact">
                   <v-list-item v-for="(q, i) in store.tiebreakRound.questions" :key="i">
-                    <v-list-item-title>{{ q.question }}</v-list-item-title>
+                    <v-list-item-title class="text-wrap">{{ q.question }}</v-list-item-title>
                     <v-list-item-subtitle>
                       Answer: <span v-html="underlineHtml(q.answer)" />
                     </v-list-item-subtitle>
