@@ -242,6 +242,60 @@ describe('QuizMasterMatch', () => {
     expect(wrapper.text()).not.toContain('First question?')
   })
 
+  it('confirms the round and running scores before advancing to the next round', async () => {
+    const store = useQuizmasterStore()
+    store.fixture = {
+      path: 'season/season-1/competition/league/fixtures/set-1/fixture/f-1',
+      date: '2026-10-13',
+      homeName: 'Home Team',
+      awayName: 'Away Team',
+      homeId: 'home',
+      awayId: 'away',
+    }
+    store.quiz = {
+      rounds: [
+        {
+          round: 'ROUND ONE',
+          questions: [
+            { number: '1A', question: 'First question?', answer: 'First answer' },
+            { number: '1B', question: 'Second question?', answer: 'Second answer' },
+          ],
+        },
+        {
+          round: 'ROUND TWO',
+          questions: [{ number: '1A', question: 'Round two question?', answer: 'Round two answer' }],
+        },
+        {
+          round: 'SPARES A & B',
+          questions: [{ number: '1A', question: 'Spare question?', answer: 'Spare answer' }],
+        },
+      ],
+    }
+
+    wrapper = mount(QuizMasterMatch, { global: { stubs: siteComponentStubs } })
+
+    await wrapper.find('button.timer-fab').trigger('click')
+    await findButton(wrapper, 'Correct (+2)').trigger('click')
+    await nextTick()
+
+    await wrapper.find('button.timer-fab').trigger('click')
+    await findButton(wrapper, 'Correct (+2)').trigger('click')
+    await nextTick()
+
+    expect(wrapper.text()).toContain('Confirm round score')
+    expect(wrapper.text()).toContain('ROUND ONE')
+    expect(wrapper.text()).toContain('Round score')
+    expect(wrapper.text()).toContain('Quiz so far')
+    expect(wrapper.text()).toContain('Home Team 2 — 2 Away Team')
+    expect(wrapper.text()).not.toContain('Round two question?')
+
+    await findButton(wrapper, 'Confirm').trigger('click')
+    await nextTick()
+
+    expect(wrapper.text()).toContain('Round two question?')
+    expect(store.matchPosition.roundIndex).toBe(1)
+  })
+
   it('re-enables the action buttons for the question after undo', async () => {
     const store = useQuizmasterStore()
     store.fixture = {
