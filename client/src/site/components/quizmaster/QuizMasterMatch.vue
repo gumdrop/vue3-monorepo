@@ -508,6 +508,41 @@
     </v-card>
   </v-dialog>
 
+  <v-dialog v-model="roundConfirmOpen" persistent max-width="560">
+    <v-card>
+      <v-card-title>Confirm round score</v-card-title>
+      <v-card-text>
+        <template v-if="confirmedRound">
+          <div class="text-subtitle-1 mb-2">{{ confirmedRound.name }}</div>
+          <v-table density="compact">
+            <tbody>
+              <tr>
+                <td>Round score</td>
+                <td class="text-right">
+                  {{ homeName }} {{ confirmedRound.homePoints }} —
+                  {{ confirmedRound.awayPoints }} {{ awayName }}
+                </td>
+              </tr>
+              <tr>
+                <td>Quiz so far</td>
+                <td class="text-right">
+                  {{ homeName }} {{ confirmedRound.homeTotal }} —
+                  {{ confirmedRound.awayTotal }} {{ awayName }}
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </template>
+        <p class="mt-3 mb-0">Are these scores correct?</p>
+      </v-card-text>
+      <v-card-actions>
+        <v-btn variant="text" @click="reviewRoundScore">Review</v-btn>
+        <v-spacer />
+        <v-btn color="primary" @click="confirmRoundScore">Confirm</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
   <v-btn
     v-if="showTimer"
     class="timer-fab"
@@ -563,6 +598,11 @@ const homeTeam = computed(() => store.fixture?.homeTeam)
 const awayTeam = computed(() => store.fixture?.awayTeam)
 
 const scoresheetOpen = ref(false)
+
+type RoundTransition = 'next-round' | 'tiebreak' | 'beer'
+const roundConfirmOpen = ref(false)
+const pendingRoundTransition = ref<RoundTransition>()
+const confirmedRound = computed(() => store.scoresheet[roundIndex.value])
 
 function directedText(entry: ScoresheetEntry): string {
   if (entry.category) {
@@ -818,16 +858,51 @@ function next() {
   const currentRound = round.value
   if (currentRound && questionIndex.value < currentRound.questions.length - 1) {
     questionIndex.value += 1
-  } else if (roundIndex.value < store.scoredRounds.length - 1) {
-    roundIndex.value += 1
-    questionIndex.value = 0
-    settingUpIndividual.value = isIndividualRound(store.scoredRounds[roundIndex.value])
-  } else if (store.shouldPlayTieBreak) {
+    persistPosition()
+    return
+  }
+
+  // At the end of a round, pause so the question master can confirm the
+  // round and running scores before moving on.
+  if (currentRound) {
+    pendingRoundTransition.value =
+      roundIndex.value < store.scoredRounds.length - 1
+        ? 'next-round'
+        : store.shouldPlayTieBreak
+          ? 'tiebreak'
+          : 'beer'
+    roundConfirmOpen.value = true
+    return
+  }
+
+  if (store.shouldPlayTieBreak) {
     phase.value = 'tiebreak'
   } else {
     phase.value = 'beer'
   }
   persistPosition()
+}
+
+function confirmRoundScore() {
+  roundConfirmOpen.value = false
+  const transition = pendingRoundTransition.value
+  pendingRoundTransition.value = undefined
+
+  if (transition === 'next-round') {
+    roundIndex.value += 1
+    questionIndex.value = 0
+    settingUpIndividual.value = isIndividualRound(store.scoredRounds[roundIndex.value])
+  } else if (transition === 'tiebreak') {
+    phase.value = 'tiebreak'
+  } else if (transition === 'beer') {
+    phase.value = 'beer'
+  }
+  persistPosition()
+}
+
+function reviewRoundScore() {
+  roundConfirmOpen.value = false
+  pendingRoundTransition.value = undefined
 }
 
 function back() {
